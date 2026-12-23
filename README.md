@@ -349,3 +349,5 @@ badge_pack/two_finger/playback_log）。
   liquid_glass_widgets 1.22.0、media_kit 同 LU git 版本离线解析成功。
 - iOS deployment target 全工程 16.0（pbxproj 三处 + Podfile），
   Info.plist 权限（本地网络/相册/后台音频/ATS）齐全。
+
+> 构建：GitHub Actions iOS IPA workflow（push main 自动触发），产物 artifact `lgp-ios-ipa`。
