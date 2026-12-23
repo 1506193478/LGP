@@ -71,10 +71,18 @@ final class AvPlayerViewFactory: NSObject, FlutterPlatformViewFactory {
   }
 }
 
+final class PlayerContainerView: UIView {
+  weak var playerLayer: AVPlayerLayer?
+  override func layoutSubviews() {
+    super.layoutSubviews()
+    playerLayer?.frame = bounds
+  }
+}
+
 final class AvPlayerPlatformView: NSObject, FlutterPlatformView,
   AVPictureInPictureControllerDelegate
 {
-  private let containerView: UIView
+  private let containerView: PlayerContainerView
   private let playerLayer = AVPlayerLayer()
   private let player = AVPlayer()
   private let channel: FlutterMethodChannel
@@ -85,7 +93,7 @@ final class AvPlayerPlatformView: NSObject, FlutterPlatformView,
   private var pipController: AVPictureInPictureController?
 
   init(frame: CGRect, viewId: Int64, messenger: FlutterBinaryMessenger) {
-    containerView = UIView(frame: frame)
+    containerView = PlayerContainerView(frame: frame)
     containerView.backgroundColor = .black
     channel = FlutterMethodChannel(
       name: "lgp/avplayer_\(viewId)", binaryMessenger: messenger)
@@ -101,7 +109,7 @@ final class AvPlayerPlatformView: NSObject, FlutterPlatformView,
       pipController?.canStartPictureInPictureAutomaticallyFromInline = true
     }
     playerLayer.frame = containerView.bounds
-    playerLayer.autoresizingMask = [.layerWidthSizable, .layerHeightSizable]
+    containerView.playerLayer = playerLayer
     containerView.layer.addSublayer(playerLayer)
 
     channel.setMethodCallHandler { [weak self] call, result in
