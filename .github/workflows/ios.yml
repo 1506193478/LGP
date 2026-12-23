@@ -1,0 +1,77 @@
+name: iOS IPA
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+jobs:
+  build-ios:
+    name: Build unsigned iOS IPA
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Flutter 3.47.8
+        uses: subosito/flutter-action@v2
+        with:
+          flutter-version: 3.47.8
+          channel: stable
+          cache: true
+      - name: Pub get
+        run: flutter pub get
+      - name: Analyze
+        run: flutter analyze
+      - name: Test
+        run: flutter test
+      - name: Generate placeholder app icons if missing
+        run: |
+          python3 - <<'PY'
+          import json, os, struct, zlib
+          base = 'ios/Runner/Assets.xcassets'
+          def png(path, w, h):
+              if os.path.exists(path):
+                  return
+              raw = b''.join(b'\x00' + bytes((58, 74, 96, 255)) * w for _ in range(h))
+              def chunk(t, d):
+                  c = struct.pack('>I', len(d)) + t + d
+                  return c + struct.pack('>I', zlib.crc32(t + d) & 0xffffffff)
+              data = (b'\x89PNG\r\n\x1a\n'
+                      + chunk(b'IHDR', struct.pack('>IIBBBBB', w, h, 8, 6, 0, 0, 0))
+                      + chunk(b'IDAT', zlib.compress(raw))
+                      + chunk(b'IEND', b''))
+              with open(path, 'wb') as f:
+                  f.write(data)
+          for folder in os.listdir(base):
+              meta = os.path.join(base, folder, 'Contents.json')
+              if not os.path.isfile(meta):
+                  continue
+              for img in json.load(open(meta)).get('images', []):
+                  name = img.get('filename')
+                  if not name:
+                      continue
+                  size = img.get('size', '1x1')
+                  scale = int(img.get('scale', '1x').rstrip('x'))
+                  w, h = (int(float(v) * scale) for v in size.split('x'))
+                  png(os.path.join(base, folder, name), w, h)
+          print('icons ready')
+          PY
+      - name: Pod install
+        working-directory: ios
+        run: pod install
+      - name: Build iOS release (no codesign)
+        run: flutter build ios --release --no-codesign
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p build/ipa/Payload
+          cp -R build/ios/iphoneos/Runner.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry ../lgp-unsigned.ipa Payload
+          ls -lh ../lgp-unsigned.ipa
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: lgp-ios-ipa
+          path: build/lgp-unsigned.ipa
+          if-no-files-found: error
