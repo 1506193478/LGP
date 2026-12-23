@@ -10,8 +10,8 @@ jobs:
     name: Build unsigned iOS IPA
     strategy:
         fail-fast: false
-          matrix:
-            runner: [macos-15-intel, macos-26-intel, macos-15, macos-26]
+      matrix:
+      runner: [macos-15-intel, macos-26-intel, macos-15, macos-26]
     runs-on: ${{ matrix.runner }}
     timeout-minutes: 60
     steps:
